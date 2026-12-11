@@ -20,7 +20,7 @@ public sealed class AnalyticsHistoryMediaKindTests
         // IDs may overlap between anime and manga in the shared library.
         vm.Refresh([], [reading, anime], [reading, anime]);
 
-        var releaseYear = Assert.Single(vm.ReleaseYearCompletions);
+        var releaseYear = Assert.Single(vm.ReleaseYearTitles);
         Assert.Equal("2020", releaseYear.Label);
         Assert.Equal(1, releaseYear.Count);
         var year = Assert.Single(vm.YearDistribution);
@@ -83,11 +83,12 @@ public sealed class AnalyticsHistoryMediaKindTests
 
         Assert.Empty(vm.RecentHistory);
         Assert.Empty(vm.MonthlyHistory);
-        Assert.Empty(vm.ReleaseYearCompletions);
+        Assert.Empty(vm.ReleaseYearTitles);
         Assert.Empty(vm.YearDistribution);
         Assert.Equal(0, vm.RecentHistoryEpisodes);
         Assert.Equal(0, vm.RecentHistoryTitles);
         Assert.False(vm.HasMonthlyHistory);
+        Assert.Null(vm.UndatedCompletions);
         Assert.False(vm.IsHistoryPopupOpen);
         Assert.Empty(vm.HistoryPopupEntries);
     }
@@ -105,11 +106,41 @@ public sealed class AnalyticsHistoryMediaKindTests
 
         Assert.False(vm.HasMonthlyHistory);
         Assert.Empty(vm.MonthlyHistory);
-        Assert.Empty(vm.ReleaseYearCompletions);
+        Assert.Equal("2020", Assert.Single(vm.ReleaseYearTitles).Label);
         Assert.Empty(vm.YearDistribution);
         Assert.Equal(0, vm.RecentHistoryEpisodes);
         Assert.Equal(0, vm.RecentHistoryTitles);
         Assert.All(vm.RecentHistory, point => Assert.Equal(0, point.Count));
+    }
+
+    [Fact]
+    public void LibraryStatistics_IncludeAllAnimeWithoutActivityEvents()
+    {
+        var vm = CreateViewModel();
+        var completed = NewCompletedItem(MediaKind.Anime, 1998, new DateTime(2010, 7, 15));
+        completed.Title = "Dated";
+        var watching = new AnimeEntity
+        {
+            Id = 43, Title = "Watching", Status = UserAnimeStatus.Watching, AiringDate = new DateTime(1998, 4, 1)
+        };
+        var planned = new AnimeEntity { Id = 44, Title = "Planned", Status = UserAnimeStatus.PlanToWatch };
+        var undated = new AnimeEntity { Id = 45, Title = "Undated", Status = UserAnimeStatus.Completed, StartYear = 2002 };
+
+        vm.Refresh([], [completed, watching, planned, undated], [completed, undated]);
+
+        Assert.Equal(4, vm.ReleaseYearTitles.Sum(x => x.Count));
+        var year = Assert.Single(vm.ReleaseYearTitles, x => x.Label == "1998");
+        vm.OpenLibraryHistory(year);
+        Assert.Equal(new[] { "Dated", "Watching" }, vm.HistoryPopupEntries.Select(x => x.Title));
+        Assert.Equal("Planned", Assert.Single(vm.ReleaseYearTitles[^1].Entries).Title);
+
+        var row = Assert.Single(vm.MonthlyHistory, x => x.Year == 2010);
+        Assert.Equal("Dated", Assert.Single(row.Months[6].Entries).Title);
+        Assert.Equal(1, vm.MonthlyHistory.SelectMany(x => x.Months).Sum(x => x.Count));
+        var unknownDate = Assert.IsType<AnalyticsBar>(vm.UndatedCompletions);
+        Assert.Equal(1, unknownDate.Count);
+        vm.OpenLibraryHistory(unknownDate);
+        Assert.Equal("Undated", Assert.Single(vm.HistoryPopupEntries).Title);
     }
 
     private static HistorySectionViewModel CreateViewModel()

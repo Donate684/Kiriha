@@ -154,7 +154,8 @@ public sealed class AniListTrackerServiceTests
           "progress": 12,
           "score": 9.0,
           "repeat": 1,
-          "notes": "Rewatching this masterpiece"
+          "notes": "Rewatching this masterpiece",
+          "completedAt": { "year": 2020, "month": 2, "day": 29 }
         }
         """;
 
@@ -171,6 +172,21 @@ public sealed class AniListTrackerServiceTests
         Assert.Equal(1, entity.RewatchCount);
         Assert.True(entity.IsRewatching);
         Assert.Equal("Rewatching this masterpiece", entity.Notes);
+        Assert.Equal(new DateTime(2020, 2, 29), entity.DateCompleted);
+    }
+
+    [Theory]
+    [InlineData("""{"year": 2020, "month": null, "day": null}""")]
+    [InlineData("""{"year": 2021, "month": 2, "day": 29}""")]
+    public void AniListMapper_DoesNotAssignIncompleteOrInvalidCompletionDate(string date)
+    {
+        using var entry = JsonDocument.Parse($$"""{"status": "COMPLETED", "completedAt": {{date}}}""");
+        var anime = new AnimeEntity();
+
+        AniListMapper.MapEntryToUserStatus(entry.RootElement, anime);
+
+        Assert.Equal(UserAnimeStatus.Completed, anime.Status);
+        Assert.Null(anime.DateCompleted);
     }
 
     [Fact]

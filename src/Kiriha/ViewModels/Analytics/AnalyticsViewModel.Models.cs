@@ -20,6 +20,7 @@ public sealed class AnalyticsBar
     public string TextColor { get; init; } = string.Empty;
     public string ShareText { get; init; } = string.Empty;
     public double BarHeight { get; init; }
+    public IReadOnlyList<AnalyticsHistoryEntry> Entries { get; init; } = [];
 }
 
 public sealed class AnalyticsFavoriteRow

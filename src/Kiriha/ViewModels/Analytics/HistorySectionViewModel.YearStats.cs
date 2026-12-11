@@ -29,30 +29,28 @@ public partial class HistorySectionViewModel
         }
     }
 
-    private void AddReleaseYearCompletions(IEnumerable<AnimeEntity> completed)
+    private void AddReleaseYearTitles(IEnumerable<AnimeEntity> anime)
     {
-        var groups = completed
-            .Where(x => x.StartYear.HasValue)
-            .CountBy(x => x.StartYear!.Value)
-            .Select(x => new { Year = x.Key, Count = x.Value })
+        var groups = anime
+            .GroupBy(x => x.StartYear is > 0 ? x.StartYear : x.AiringDate?.Year)
+            .Select(x => new { Year = x.Key, Entries = x.ToList() })
             .OrderByDescending(x => x.Year)
             .ToList();
 
-        var max = groups.Count == 0 ? 1 : groups.Max(x => x.Count);
+        var max = groups.Count == 0 ? 1 : groups.Max(x => x.Entries.Count);
         foreach (var group in groups)
         {
-            var intensity = group.Count / (double)max;
+            var count = group.Entries.Count;
+            var intensity = count / (double)max;
             var alpha = (byte)Math.Round(0x24 + intensity * (0xFF - 0x24));
-            ReleaseYearCompletions.Add(new AnalyticsBar
+            ReleaseYearTitles.Add(new AnalyticsBar
             {
-                Label = group.Year.ToString(CultureInfo.InvariantCulture),
-                Value = group.Count.ToString("N0"),
-                Count = group.Count,
-                Percent = AnalyticsHelpers.Percent(group.Count, max),
-                Alpha = 0.16 + intensity * 0.84,
-                ShareText = _localizer.GetLoc("analytics.history.titles_format", group.Count.ToString("N0")),
+                Label = group.Year?.ToString(CultureInfo.InvariantCulture) ?? _localizer.GetLoc("analytics.history.unknown_release_year"),
+                Value = count.ToString("N0"),
+                Count = count,
+                ShareText = _localizer.GetLoc("analytics.history.titles_format", count.ToString("N0")),
                 Accent = $"#{alpha:X2}2D7DD2",
-                TextColor = intensity >= 0.48 ? "#FFFFFFFF" : "#FF1F2937"
+                Entries = group.Entries.Select(CreateAnimeHistoryEntry).OrderBy(x => x.Title).ToArray()
             });
         }
     }

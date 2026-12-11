@@ -233,5 +233,18 @@ public static class AniListMapper
         {
             item.Notes = notesProp.GetString();
         }
+
+        if (entry.TryGetProperty("completedAt", out var date) && date.ValueKind == JsonValueKind.Object &&
+            GetDatePart(date, "year") is > 1900 and <= 9999 and int year &&
+            GetDatePart(date, "month") is >= 1 and <= 12 and int month &&
+            GetDatePart(date, "day") is int day && day >= 1 && day <= DateTime.DaysInMonth(year, month))
+        {
+            item.DateCompleted = new DateTime(year, month, day, 0, 0, 0, DateTimeKind.Unspecified);
+        }
     }
+
+    private static int? GetDatePart(JsonElement date, string part) =>
+        date.TryGetProperty(part, out var value) && value.ValueKind == JsonValueKind.Number && value.TryGetInt32(out var number)
+            ? number
+            : null;
 }

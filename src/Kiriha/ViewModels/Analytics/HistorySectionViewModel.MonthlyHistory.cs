@@ -1,16 +1,25 @@
-using System.Globalization;
 using Kiriha.Core.Domain.Models.Entities;
 
 namespace Kiriha.ViewModels.Analytics;
 
 public partial class HistorySectionViewModel
 {
-    private void AddMonthlyHistory(IEnumerable<AnimeEntity> completed)
+    private void AddMonthlyHistory(IReadOnlyCollection<AnimeEntity> completed)
     {
         var monthGroups = completed
-            .Where(x => x.DateCompleted.HasValue && x.DateCompleted.Value.Year > 1900)
-            .GroupBy(x => new { x.DateCompleted!.Value.Year, x.DateCompleted.Value.Month })
-            .ToDictionary(x => (x.Key.Year, x.Key.Month), x => x.ToList());
+            .GroupBy(x => x.DateCompleted is { Year: > 1900 } date ? (date.Year, date.Month) : (Year: 0, Month: 0))
+            .ToDictionary(x => x.Key, x => x.ToList());
+        if (monthGroups.Remove((0, 0), out var undated))
+        {
+            UndatedCompletions = new AnalyticsBar
+            {
+                Label = _localizer.GetLoc("analytics.history.unknown_completion_date"),
+                Value = _localizer.GetLoc("analytics.history.undated_completions", undated.Count),
+                ShareText = _localizer.GetLoc(CompletionCountFormatKey, undated.Count),
+                Count = undated.Count,
+                Entries = undated.Select(CreateAnimeHistoryEntry).OrderBy(x => x.Title).ToArray()
+            };
+        }
 
         HasMonthlyHistory = monthGroups.Count > 0;
         if (!HasMonthlyHistory) return;
@@ -64,17 +73,9 @@ public partial class HistorySectionViewModel
 
                 if (entries != null)
                 {
-                    foreach (var entry in entries.OrderBy(x => x.Presentation.DisplayTitle))
+                    foreach (var entry in entries.Select(CreateAnimeHistoryEntry).OrderBy(x => x.Title))
                     {
-                        cell.Entries.Add(new AnalyticsHistoryEntry
-                        {
-                            Title = entry.Presentation.DisplayTitle,
-                            Subtitle = entry.RussianTitle != null ? entry.Title : null,
-                            Detail = entry.UserScore is int score and > 0
-                                ? _localizer.GetLoc("analytics.history.score_format", score)
-                                : _localizer.GetLoc("analytics.history.no_score"),
-                            PosterUrl = entry.PosterSource ?? entry.MainPictureUrl
-                        });
+                        cell.Entries.Add(entry);
                     }
                 }
 

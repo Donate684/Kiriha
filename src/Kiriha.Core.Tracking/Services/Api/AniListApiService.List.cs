@@ -34,6 +34,7 @@ public partial class AniListApiService
                 progress
                 repeat
                 notes
+                completedAt { year month day }
                 media {
                   id
                   idMal

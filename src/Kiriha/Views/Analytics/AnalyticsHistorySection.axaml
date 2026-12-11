@@ -204,7 +204,7 @@
             </Border>
         </Grid>
 
-        <!--  Просмотрено по году выхода  -->
+        <!--  Список аниме по году выхода  -->
         <Border Classes="AnalyticsPanel">
             <StackPanel Spacing="14">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
@@ -238,7 +238,7 @@
                 </Grid>
                 <ItemsControl
                     ItemTemplate="{StaticResource ReleaseYearTemplate}"
-                    ItemsSource="{Binding History.ReleaseYearCompletions}"
+                    ItemsSource="{Binding History.ReleaseYearTitles}"
                     ToolTip.Tip="{DynamicResource l.analytics.history.release_year_tooltip}">
                     <ItemsControl.ItemsPanel>
                         <ItemsPanelTemplate>
@@ -250,7 +250,7 @@
         </Border>
 
         <!--  Завершения по месяцам (heatmap)  -->
-        <Border Classes="AnalyticsPanel" IsVisible="{Binding History.HasMonthlyHistory}">
+        <Border Classes="AnalyticsPanel">
             <StackPanel Spacing="14">
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
                     <Border
@@ -282,7 +282,7 @@
                     </StackPanel>
                 </Grid>
 
-                <Grid ColumnDefinitions="52,*">
+                <Grid ColumnDefinitions="52,*" IsVisible="{Binding History.HasMonthlyHistory}">
                     <ItemsControl Grid.Column="1" ItemsSource="{Binding History.MonthHeaders}">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate>
@@ -303,7 +303,9 @@
                     </ItemsControl>
                 </Grid>
 
-                <ItemsControl ItemsSource="{Binding History.MonthlyHistory}">
+                <ItemsControl
+                    IsVisible="{Binding History.HasMonthlyHistory}"
+                    ItemsSource="{Binding History.MonthlyHistory}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vmAnalytics:AnalyticsMonthlyHistoryRow">
                             <Grid Margin="0,0,0,2" ColumnDefinitions="52,*">
@@ -358,29 +360,19 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-            </StackPanel>
-        </Border>
-
-        <!--  Заглушка если нет дат  -->
-        <Border Classes="AnalyticsPanel" IsVisible="{Binding !History.HasMonthlyHistory}">
-            <StackPanel
-                Margin="0,8"
-                HorizontalAlignment="Center"
-                VerticalAlignment="Center"
-                Spacing="10">
-                <material:MaterialIcon
-                    Width="32"
-                    Height="32"
-                    HorizontalAlignment="Center"
-                    Kind="CalendarBlankOutline"
-                    Opacity="0.25" />
                 <TextBlock
                     HorizontalAlignment="Center"
-                    FontSize="13"
+                    IsVisible="{Binding !History.HasMonthlyHistory}"
                     Opacity="0.55"
                     Text="{DynamicResource l.analytics.history.empty_monthly}"
                     TextAlignment="Center"
                     TextWrapping="Wrap" />
+                <Button
+                    HorizontalAlignment="Left"
+                    Command="{Binding History.OpenLibraryHistoryCommand}"
+                    CommandParameter="{Binding History.UndatedCompletions}"
+                    Content="{Binding History.UndatedCompletions.Value}"
+                    IsVisible="{Binding History.UndatedCompletions, Converter={x:Static ObjectConverters.IsNotNull}}" />
             </StackPanel>
         </Border>
 

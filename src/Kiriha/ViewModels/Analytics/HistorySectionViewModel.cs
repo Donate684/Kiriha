@@ -11,6 +11,7 @@ namespace Kiriha.ViewModels.Analytics;
 public partial class HistorySectionViewModel : ViewModelBase
 {
     private const int RecentHistoryDays = 14;
+    private const string CompletionCountFormatKey = "analytics.history.popup_monthly_subtitle";
     private readonly ILocalizer _localizer;
 
     public HistorySectionViewModel(ILocalizer? localizer = null)
@@ -22,7 +23,7 @@ public partial class HistorySectionViewModel : ViewModelBase
     public ObservableCollection<AnalyticsDailyHistoryPoint> RecentHistory { get; } = new();
     public ObservableCollection<AnalyticsMonthlyHistoryRow> MonthlyHistory { get; } = new();
     public ObservableCollection<AnalyticsBar> YearDistribution { get; } = new();
-    public ObservableCollection<AnalyticsBar> ReleaseYearCompletions { get; } = new();
+    public ObservableCollection<AnalyticsBar> ReleaseYearTitles { get; } = new();
 
     [ObservableProperty]
     private IReadOnlyList<string> _monthHeaders;
@@ -30,6 +31,7 @@ public partial class HistorySectionViewModel : ViewModelBase
     [ObservableProperty] private int _recentHistoryEpisodes;
     [ObservableProperty] private int _recentHistoryTitles;
     [ObservableProperty] private bool _hasMonthlyHistory;
+    [ObservableProperty] private AnalyticsBar? _undatedCompletions;
 
     [ObservableProperty] private bool _isHistoryPopupOpen;
     [ObservableProperty] private string _historyPopupTitle = string.Empty;
@@ -59,14 +61,14 @@ public partial class HistorySectionViewModel : ViewModelBase
         RecentHistory.Clear();
         MonthlyHistory.Clear();
         YearDistribution.Clear();
-        ReleaseYearCompletions.Clear();
+        ReleaseYearTitles.Clear();
         RecentHistoryEpisodes = 0;
         RecentHistoryTitles = 0;
         HasMonthlyHistory = false;
+        UndatedCompletions = null;
         CloseHistoryPopup();
 
-        // The library and activity log contain both anime and manga. This
-        // section reports watched episodes and completed anime only.
+        // The library and activity log contain both anime and manga.
         var animeItems = items.Where(x => x.MediaKind == MediaKind.Anime).ToList();
         var completedAnime = completed.Where(x => x.MediaKind == MediaKind.Anime).ToList();
         if (animeItems.Count == 0) return;
@@ -74,7 +76,7 @@ public partial class HistorySectionViewModel : ViewModelBase
         AddRecentHistory(history.Where(x => x.MediaKind == MediaKind.Anime), animeItems);
         AddMonthlyHistory(completedAnime);
         AddYearDistribution(completedAnime);
-        AddReleaseYearCompletions(completedAnime);
+        AddReleaseYearTitles(animeItems);
     }
 
     [RelayCommand]
@@ -108,9 +110,29 @@ public partial class HistorySectionViewModel : ViewModelBase
         if (cell is null || cell.Count == 0) return;
 
         HistoryPopupTitle = _localizer.GetLoc("analytics.history.popup_monthly_title", cell.MonthName);
-        HistoryPopupSubtitle = _localizer.GetLoc("analytics.history.popup_monthly_subtitle", cell.Count);
+        HistoryPopupSubtitle = _localizer.GetLoc(CompletionCountFormatKey, cell.Count);
         ShowHistoryPopup(cell.Entries);
     }
+
+    [RelayCommand]
+    public void OpenLibraryHistory(AnalyticsBar? group)
+    {
+        if (group is null || group.Entries.Count == 0) return;
+
+        HistoryPopupTitle = group.Label;
+        HistoryPopupSubtitle = group.ShareText;
+        ShowHistoryPopup(group.Entries);
+    }
+
+    private AnalyticsHistoryEntry CreateAnimeHistoryEntry(AnimeEntity anime) => new()
+    {
+        Title = anime.Presentation.RomajiTitle,
+        Subtitle = anime.Presentation.SecondaryTitle,
+        Detail = anime.UserScore is int score and > 0
+            ? _localizer.GetLoc("analytics.history.score_format", score)
+            : _localizer.GetLoc("analytics.history.no_score"),
+        PosterUrl = anime.PosterSource ?? anime.MainPictureUrl
+    };
 
     [RelayCommand]
     public void CloseHistoryPopup()
